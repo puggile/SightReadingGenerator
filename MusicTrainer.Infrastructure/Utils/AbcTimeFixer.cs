@@ -179,8 +179,8 @@ namespace MusicTrainer.Infrastructure.Utils
         public static string FullCleanUp(string rawContent, string timeSignature)
         {
             var cleanBody = CleanLlmOutput(rawContent);
-            var sanitizedBody =SanitizeAndFixStructure(cleanBody); 
-            return FixTiming(sanitizedBody, timeSignature);
+            //var sanitizedBody =SanitizeAndFixStructure(cleanBody); 
+            return FixTiming(cleanBody, timeSignature);
         }
     }
 }

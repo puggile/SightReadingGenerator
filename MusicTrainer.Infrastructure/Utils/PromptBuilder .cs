@@ -50,11 +50,17 @@ namespace MusicTrainer.Infrastructure.Utils
             sb.AppendLine("- z4");
             sb.AppendLine("- z8");
             
-            sb.AppendLine("Example of BEGINNER Output (With Time Signature: 4/4):");
+            sb.AppendLine("Example of BEGINNER Output. 4 Bars with Time Signature: 4/4 in C:");
             sb.AppendLine("V:1 clef=treble");
             sb.AppendLine("C2 E2 G2 E2 | D1 E1 F2 E4 | z8 | z8 |]");
             sb.AppendLine("V:2 clef=bass");
             sb.AppendLine("z8 | z8 | G,2 E,2 C,1 D,1 E,2 | D,4 C,4 |]");
+
+            sb.AppendLine("Example of BEGINNER Output. 6 Bars with Time Signature: 2/4 in C:");
+            sb.AppendLine("V:1 clef=treble");
+            sb.AppendLine("z4 | z4 | z4 | G4 | F2 E1 D1 | C4 |]");
+            sb.AppendLine("V:2 clef=bass");
+            sb.AppendLine("C,2 D,1 E,1 | F,2 D,2 | G,4 | z4 | z4 | z4 |]");
 
             sb.AppendLine($"Generate V:1 and V:2 body for {options.Difficulty.ToString().ToUpper()} level now");
             return sb.ToString();
