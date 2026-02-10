@@ -9,8 +9,8 @@ namespace MusicTrainer.Infrastructure.Utils
         internal static string BuildUserPrompt(GenerationOptions options)
         {
             var sb = new StringBuilder();
-            string keyChar = GetAbcKey(options.Key);
-            string timeSig = options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4";
+            var keyChar = GetAbcKey(options.Key);
+            var timeSig = options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4";
 
             sb.AppendLine("You are a strict music generation engine.");
             sb.AppendLine("Output ONLY valid ABC notation body. No Markdown. No Explanations.");
@@ -33,19 +33,12 @@ namespace MusicTrainer.Infrastructure.Utils
             sb.AppendLine("RANGE CONSTRAINTS:");
             sb.AppendLine("- V:1 (Right Hand): Notes C (Upper case C) to c (Lower case c). Not use comma.");
             sb.AppendLine("- V:2 (Left Hand): Notes C, to C (Upper case C with comma or just Upper case).");
-
-            sb.AppendLine("EXAMPLE OF CORRECT OUTPUT:");
-            sb.AppendLine("V:1 clef=treble");
-            sb.AppendLine("c1 c1 e2 g2 C2 | G3 E1 C4 |]");
-            sb.AppendLine("V:2 clef=bass");
-            sb.AppendLine("C,4 A,3 B,1 | G,4 G,2 C,1 E,1 |]");
             sb.AppendLine("--------------------------------------------------------------");
 
-            sb.AppendLine("USER REQUEST:");
             sb.AppendLine($"Task: Write {options.MeasureCount} bars for Piano in {keyChar}.");
             sb.AppendLine($"Time Signature: {timeSig}.");
             sb.AppendLine("Avoid repeating the same note more than twice.");
-            sb.AppendLine("Plese use some rests.");
+            sb.AppendLine("USE some rests.");
             sb.AppendLine("You can use:");
             sb.AppendLine("- Eighth note");
             sb.AppendLine("- Quarter note");
@@ -56,20 +49,12 @@ namespace MusicTrainer.Infrastructure.Utils
             sb.AppendLine("- z2");
             sb.AppendLine("- z4");
             sb.AppendLine("- z8");
-            sb.AppendLine("It is necessary to add the dynamic:");
-            sb.AppendLine("- !f! (forte)");
-            sb.AppendLine("- !mf! (mezzoforte)");
-            sb.AppendLine("- !p! (piano)");
-            sb.AppendLine("- !mp! (mezzopiano)");
-            sb.AppendLine("You need to add Ties and slurs:");
-            sb.AppendLine("- (C,4 A,3) B,1 |");
-            sb.AppendLine("You need to add Staccato");
-
+            
             sb.AppendLine("Example of BEGINNER Output (With Time Signature: 4/4):");
             sb.AppendLine("V:1 clef=treble");
-            sb.AppendLine("!f! .C2 .E2 .G2 .E2  | .D1 .E1 .F2 E4 | z8 | z8 |]");
+            sb.AppendLine("C2 E2 G2 E2 | D1 E1 F2 E4 | z8 | z8 |]");
             sb.AppendLine("V:2 clef=bass");
-            sb.AppendLine("z8 | z8 | (G,2 E,2 C,1 D,1 E,2 | D,4 C,4) |]");
+            sb.AppendLine("z8 | z8 | G,2 E,2 C,1 D,1 E,2 | D,4 C,4 |]");
 
             sb.AppendLine($"Generate V:1 and V:2 body for {options.Difficulty.ToString().ToUpper()} level now");
             return sb.ToString();
@@ -94,6 +79,37 @@ namespace MusicTrainer.Infrastructure.Utils
             sbHeader.AppendLine($"K:{GetAbcKey(options.Key)}");
 
             return sbHeader.ToString();
+        }
+
+        internal static string BuildEnrichPrompt(string validAbc, GenerationOptions options)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("You are a professional music editor.");
+            sb.AppendLine("I will give you a valid ABC notation score.");
+            sb.AppendLine("Your task is to ADD dynamics '!f!', '!p!', articulations '.' for staccato, and slurs '()' to make it expressive. RULES:");
+
+            sb.AppendLine("- DO NOT change the notes or their duration.");
+            sb.AppendLine("- DO NOT change the rhythm.");
+            sb.AppendLine("- DO NOT overdo the dynamics. Make it simple.");
+            sb.AppendLine("- Keep the exact same number of bars.");
+            sb.AppendLine("- Return the full ABC code with decorations added.");
+            sb.AppendLine("- Output ONLY valid ABC notation body. No Markdown. No Explanations.");
+
+            sb.AppendLine("Example of Input (without dynamics):");
+            sb.AppendLine("V:1 clef=treble");
+            sb.AppendLine("C2 E2 G2 E2 | D1 E1 F2 E4 | z8 | z8 |]");
+            sb.AppendLine("V:2 clef=bass");
+            sb.AppendLine("z8 | z8 | G,2 E,2 C,1 D,1 E,2 | D,4 C,4 |]");
+
+            sb.AppendLine("Example of output (with the addition of dynamics):");
+            sb.AppendLine("V:1 clef=treble");
+            sb.AppendLine("!f! .C2 .E2 .G2 .E2  | .D1 .E1 .F2 E4 | z8 | z8 |]");
+            sb.AppendLine("V:2 clef=bass");
+            sb.AppendLine("z8 | z8 | (G,2 E,2 C,1 D,1 E,2 | D,4 C,4) |]");
+
+            sb.AppendLine("INPUT SCORE:");
+            sb.AppendLine($"{validAbc}");
+            return sb.ToString();
         }
     }
 }

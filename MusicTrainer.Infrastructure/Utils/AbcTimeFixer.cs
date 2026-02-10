@@ -176,5 +176,11 @@ namespace MusicTrainer.Infrastructure.Utils
             return sb.ToString();
         }
 
+        public static string FullCleanUp(string rawContent, string timeSignature)
+        {
+            var cleanBody = CleanLlmOutput(rawContent);
+            var sanitizedBody =SanitizeAndFixStructure(cleanBody); 
+            return FixTiming(sanitizedBody, timeSignature);
+        }
     }
 }

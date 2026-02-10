@@ -35,12 +35,10 @@ namespace MusicTrainer.Infrastructure.Services
             {
                 Model = _settings.ModelName,
                 Temperature = _settings.Temperature,
-                Messages = new List<OpenRouterMessage>
-                {
-                    new OpenRouterMessage("user", userPrompt)
-                }
+                Messages = [new OpenRouterMessage("user", userPrompt)]
             };
 
+            string rawContent;
             try
             {
                 var response = await _httpClient.PostAsJsonAsync(_settings.BaseUrl, requestBody);
@@ -50,28 +48,66 @@ namespace MusicTrainer.Infrastructure.Services
                     string errorBody = await response.Content.ReadAsStringAsync();
                     throw new Exception($"OpenRouter Error ({response.StatusCode}): {errorBody}");
                 }
-
                 var result = await response.Content.ReadFromJsonAsync<OpenRouterResponse>();
-                string rawContent = result?.Choices?.FirstOrDefault()?.Message?.Content
+                rawContent = result?.Choices?.FirstOrDefault()?.Message?.Content
                                     ?? throw new Exception("Risposta vuota da OpenRouter");
-
-                // 2. Pipeline di Pulizia Aggressiva
-                string cleanBody = AbcTimeFixer.CleanLlmOutput(rawContent);
-                string sanitizedBody = AbcTimeFixer.SanitizeAndFixStructure(cleanBody); // Nuova logica
-                var abcFixing = AbcTimeFixer.FixTiming(sanitizedBody, options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4");
-
-                string finalAbc = PromptBuilder.BuildHeader(options) + abcFixing;
-
-                Console.WriteLine();
-                Console.WriteLine(finalAbc);
-                Console.WriteLine();
-
-                return new GeneratedScore(finalAbc, "Sight Reading Exercise", options.Key);
             }
             catch (Exception ex)
             {
                 throw new Exception($"Errore generazione OpenRouter: {ex.Message}", ex);
             }
+
+            // ----------------------------------------------------------
+            string abcFixing;
+            try
+            {
+                abcFixing = AbcTimeFixer.FullCleanUp(rawContent,
+                    options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4");
+            }
+            catch (Exception e)
+            {
+                throw new Exception($"Errore new fixing della prima risposta da OpenRouter: {e.Message}", e);
+
+            }
+
+            var enrichPrompt = PromptBuilder.BuildEnrichPrompt(abcFixing, options);
+            Console.WriteLine();
+            Console.WriteLine(enrichPrompt);
+            Console.WriteLine();
+
+            var enrichBody = new OpenRouterRequest
+            {
+                Model = _settings.ModelName,
+                Temperature = _settings.Temperature,
+                Messages = [new OpenRouterMessage("user", enrichPrompt)]
+            };
+
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync(_settings.BaseUrl, enrichBody);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync();
+                    throw new Exception($"OpenRouter Error Enrich ({response.StatusCode}): {errorBody}");
+                }
+                var result = await response.Content.ReadFromJsonAsync<OpenRouterResponse>();
+                rawContent = result?.Choices?.FirstOrDefault()?.Message?.Content
+                             ?? throw new Exception("Enrich risposta vuota da OpenRouter");
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Errore generazione enrich OpenRouter: {ex.Message}", ex);
+            }
+
+            var finalAbc = PromptBuilder.BuildHeader(options) + rawContent;
+
+            Console.WriteLine();
+            Console.WriteLine(finalAbc);
+            Console.WriteLine();
+
+            return new GeneratedScore(finalAbc, "Sight Reading Exercise", options.Key);
+            
         }
     }
 }

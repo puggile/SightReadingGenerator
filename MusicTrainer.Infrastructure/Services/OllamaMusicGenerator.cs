@@ -50,38 +50,82 @@ namespace MusicTrainer.Infrastructure.Services
                 }
             }
 
-            // ... Codice HTTP Standard (uguale a prima) ...
             var jsonContent = JsonSerializer.Serialize(requestPayload);
             var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
+
+            OllamaResponse? ollamaResponse;
             try
             {
                 var response = await _httpClient.PostAsync(_settings.BaseUrl, content);
                 response.EnsureSuccessStatusCode();
 
                 var responseString = await response.Content.ReadAsStringAsync();
-                var ollamaResponse = JsonSerializer.Deserialize<OllamaResponse>(responseString);
+                ollamaResponse = JsonSerializer.Deserialize<OllamaResponse>(responseString);
 
                 if (ollamaResponse == null || string.IsNullOrWhiteSpace(ollamaResponse.Response))
                     throw new Exception("Ollama ha restituito una risposta vuota.");
-
-                // 2. Pipeline di Pulizia Aggressiva
-                string cleanBody = AbcTimeFixer.CleanLlmOutput(ollamaResponse.Response);
-                string sanitizedBody = AbcTimeFixer.SanitizeAndFixStructure(cleanBody); // Nuova logica
-                var abcFixing = AbcTimeFixer.FixTiming(sanitizedBody, options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4");
-
-                string finalAbc = PromptBuilder.BuildHeader(options) + abcFixing;
-
-                Console.WriteLine();
-                Console.WriteLine(finalAbc);
-                Console.WriteLine();
-
-                return new GeneratedScore(finalAbc, "Sight Reading Exercise", options.Key);
             }
             catch (Exception ex)
             {
                 throw new Exception($"Errore Ollama: {ex.Message}", ex);
             }
+
+            // ----------------------------------------------------------
+            string abcFixing;
+            try
+            {
+                abcFixing = AbcTimeFixer.FullCleanUp(ollamaResponse.Response,
+                    options.TimeSignature == TimeSignature.FourFour ? "4/4" : "2/4");
+            }
+            catch (Exception e)
+            {
+                throw new Exception($"Errore new fixing della prima risposta da OpenRouter: {e.Message}", e);
+
+            }
+
+            var enrichPrompt = PromptBuilder.BuildEnrichPrompt(abcFixing, options);
+            Console.WriteLine();
+            Console.WriteLine(enrichPrompt);
+            Console.WriteLine();
+
+            var requestEnrichPayload = new OllamaRequest
+            {
+                Model = _settings.ModelName,
+                Prompt = enrichPrompt,
+                Stream = false,
+                Options = new OllamaOptions
+                {
+                    Temperature = _settings.Temperature,
+                }
+            };
+
+            var jsonEnrichContent = JsonSerializer.Serialize(requestEnrichPayload);
+            var enrichContent = new StringContent(jsonEnrichContent, Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await _httpClient.PostAsync(_settings.BaseUrl, enrichContent);
+                response.EnsureSuccessStatusCode();
+
+                var responseString = await response.Content.ReadAsStringAsync();
+                ollamaResponse = JsonSerializer.Deserialize<OllamaResponse>(responseString);
+
+                if (ollamaResponse == null || string.IsNullOrWhiteSpace(ollamaResponse.Response))
+                    throw new Exception("Ollama ha restituito una risposta vuota.");
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Errore generazione enrich Ollama: {ex.Message}", ex);
+            }
+
+            var finalAbc = PromptBuilder.BuildHeader(options) + ollamaResponse.Response;
+
+            Console.WriteLine();
+            Console.WriteLine(finalAbc);
+            Console.WriteLine();
+
+            return new GeneratedScore(finalAbc, "Sight Reading Exercise", options.Key);
         }
     }
 }
