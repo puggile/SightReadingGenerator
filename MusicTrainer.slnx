@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MusicTrainer.ConsoleApp/MusicTrainer.ConsoleApp.csproj" />
+  <Project Path="MusicTrainer.Core/MusicTrainer.Core.csproj" />
+  <Project Path="MusicTrainer.Infrastructure/MusicTrainer.Infrastructure.csproj" />
+</Solution>
